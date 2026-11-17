@@ -2,14 +2,15 @@ from dotenv import load_dotenv
 import os
 from src.usgs_pipeline.exeption import ConfigError
 
-load_dotenv()
+class Config:
+    def __init__(self):
+        load_dotenv()
+        self.usgs_url = os.getenv("USGS_URL")
+        self.validate()
 
-USGS_URL = os.getenv("USGS_URL")
+    def validate(self) -> None:
+        if not self.usgs_url:
+            raise ConfigError("USGS_URL is missing")
 
-
-def validate(usgs_url: str) -> None:
-    if not usgs_url:
-        raise ConfigError("USGS_URL is missing")
-
-    if not usgs_url.startswith("https://earthquake.usgs.gov/"):
-        raise ConfigError("Invalid USGS URL")
+        if not self.usgs_url.startswith("https://earthquake.usgs.gov/"):
+            raise ConfigError("Invalid USGS URL")
