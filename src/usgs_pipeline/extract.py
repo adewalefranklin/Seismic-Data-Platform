@@ -8,6 +8,26 @@ from src.usgs_pipeline.logger import get_logger
 from src.usgs_pipeline.exeption import ExtractionError
 from src.usgs_pipeline.validate import validate_response
 
+logger = get_logger(__name__)
+
+config = Config()
+USGS_URL = config.usgs_url
+
+
+def extract_earthquakes(
+    start_time: str,
+    end_time: str,
+    limit: int = 100,
+    offset: int = 1,
+) -> dict:
+    params = {
+        "format": "geojson",
+        "starttime": start_time,
+        "endtime": end_time,
+        "minmagnitude": 4,
+        "limit": limit,
+        "offset": offset,
+    }
 
 class USGSExtractor:
     def __init__(self):
@@ -36,14 +56,8 @@ class USGSExtractor:
 
     # Function to extract earthquake data from the USGS API
 
-    def extract_earthquakes(
-        self,
-        start_time: str,
-        end_time: str,
-        limit: int,
-        offset: int,
-        updated_after: str | None = None,
-    ) -> dict:
+    except requests.exceptions.RequestException as e:
+        raise ExtractionError(f"API request failed: {e}") from e
 
         params = {
             "format": "geojson",
@@ -119,18 +133,23 @@ class USGSExtractor:
 
 
 if __name__ == "__main__":
-    extractor = USGSExtractor()
+    page_1 = extract_earthquakes(
+        "2024-01-01",
+        "2024-01-02",
+        limit=10,
+        offset=1,
+    )
 
-    try:
-        events = extractor.extract_all_earthquakes(
-            start_time="2024-01-01",
-            end_time="2024-02-01",
-            limit=1000,
-            updated_after="2024-01-15T00:00:00",
-        )
+    page_2 = extract_earthquakes(
+        "2024-01-01",
+        "2024-01-02",
+        limit=10,
+        offset=11,
+    )
 
-        print("Total records:", len(events))
-        print("Unique IDs:", len({event["id"] for event in events}))
+    ids_1 = {event["id"] for event in page_1["features"]}
+    ids_2 = {event["id"] for event in page_2["features"]}
 
-    finally:
-        extractor.close()
+    print("Page 1 records:", len(ids_1))
+    print("Page 2 records:", len(ids_2))
+    print("Overlapping IDs:", ids_1 & ids_2)
