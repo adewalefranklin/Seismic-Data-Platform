@@ -1,4 +1,3 @@
-
 from src.usgs_pipeline.exeption import ExtractionError
 
 
@@ -24,17 +23,9 @@ def validate_response(data: dict) -> None:
             raise ExtractionError("Missing event ID")
 
         if not isinstance(properties, dict):
-            raise ExtractionError(
-                f"Missing properties for event: {event_id}"
-            )
+            raise ExtractionError(f"Missing properties for event: {event_id}")
 
         updated = properties.get("updated")
 
-        if (
-            not isinstance(updated, int)
-            or isinstance(updated, bool)
-            or updated <= 0
-        ):
-            raise ExtractionError(
-                f"Invalid update timestamp for event: {event_id}"
-            )
+        if not isinstance(updated, int) or isinstance(updated, bool) or updated <= 0:
+            raise ExtractionError(f"Invalid update timestamp for event: {event_id}")

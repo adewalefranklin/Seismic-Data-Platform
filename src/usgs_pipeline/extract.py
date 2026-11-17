@@ -1,4 +1,3 @@
-
 import requests
 from src.usgs_pipeline.config import Config
 from src.usgs_pipeline.logger import get_logger
@@ -9,6 +8,7 @@ logger = get_logger(__name__)
 
 config = Config()
 USGS_URL = config.usgs_url
+
 
 def extract_earthquakes(
     start_time: str,
@@ -41,9 +41,7 @@ def extract_earthquakes(
         return data
 
     except requests.exceptions.RequestException as e:
-        raise ExtractionError(
-            f"API request failed: {e}"
-        ) from e
+        raise ExtractionError(f"API request failed: {e}") from e
 
 
 def extract_all_earthquakes(

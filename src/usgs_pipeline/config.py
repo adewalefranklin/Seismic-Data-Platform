@@ -2,6 +2,7 @@ from dotenv import load_dotenv
 import os
 from src.usgs_pipeline.exeption import ConfigError
 
+
 class Config:
     def __init__(self):
         load_dotenv()
