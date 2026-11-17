@@ -1,0 +1,5 @@
+requests
+python-dotenv
+black
+boto3
+pytest
