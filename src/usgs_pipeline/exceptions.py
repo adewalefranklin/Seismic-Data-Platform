@@ -21,10 +21,13 @@ class ConfigError(PipelineError):
 
     pass
 
+
 class ValidationError(PipelineError):
     """Exception raised for validation errors."""
 
     pass
+
+
 class WatermarkError(PipelineError):
     """Exception raised for errors related to watermarking."""
 
