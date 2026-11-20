@@ -4,7 +4,9 @@ import logging
 def get_logger(name: str) -> logging.Logger:
     logger = logging.getLogger(name)
 
-    if not logger.handlers: # Check if the logger already has handlers to avoid duplicate logs
+    if (
+        not logger.handlers
+    ):  # Check if the logger already has handlers to avoid duplicate logs
         logger.setLevel(logging.INFO)
 
         handler = logging.StreamHandler()
