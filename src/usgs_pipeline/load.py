@@ -6,7 +6,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from src.usgs_pipeline.config import Config
 from src.usgs_pipeline.logger import get_logger
-from src.usgs_pipeline.exeption import LoadingError
+from usgs_pipeline.exceptions import LoadingError
 
 
 class S3Loader:
