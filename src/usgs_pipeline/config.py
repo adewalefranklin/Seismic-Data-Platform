@@ -1,15 +1,17 @@
 from dotenv import load_dotenv
 import os
-from src.usgs_pipeline.exeption import ConfigError
+from src.usgs_pipeline.exceptions import ConfigError
+
+load_dotenv()
 
 
 class Config:
     def __init__(self):
-        load_dotenv()
         self.usgs_url = os.getenv("USGS_URL")
         self.aws_region = os.getenv("AWS_REGION")
         self.s3_bucket = os.getenv("S3_BUCKET")
         self.s3_prefix = os.getenv("S3_PREFIX")
+
         self.validate()
         self.validate_s3()
 
