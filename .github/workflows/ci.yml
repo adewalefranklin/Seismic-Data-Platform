@@ -32,4 +32,6 @@ jobs:
         run: black --check .
 
       - name: Run unit tests
+        env:
+          PYTHONPATH: src
         run: python -m pytest -q
