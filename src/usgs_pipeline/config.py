@@ -1,6 +1,6 @@
 from dotenv import load_dotenv
 import os
-from usgs_pipeline.exceptions import ConfigError
+from src.usgs_pipeline.exceptions import ConfigError
 
 load_dotenv()
 
