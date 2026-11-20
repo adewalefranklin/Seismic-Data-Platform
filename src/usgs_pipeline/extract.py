@@ -1,11 +1,15 @@
 import requests
 
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+from requests.adapters import (
+    HTTPAdapter,
+)  # this is used to create a custom HTTP adapter for the requests session
+from urllib3.util.retry import (
+    Retry,
+)  # this is used to implement a retry strategy for the requests session
 
 from src.usgs_pipeline.config import Config
 from src.usgs_pipeline.logger import get_logger
-from src.usgs_pipeline.exeption import ExtractionError
+from src.usgs_pipeline.exceptions import ExtractionError
 from src.usgs_pipeline.validate import validate_response
 
 
@@ -19,10 +23,12 @@ class USGSExtractor:
 
         # Retry handling with exponential backoff
 
-    def create_session(self) -> requests.Session:
+    def create_session(
+        self,
+    ) -> requests.Session:  # Create a requests session with retry strategy
         retry_strategy = Retry(
             total=3,
-            backoff_factor=1,
+            backoff_factor=1,  # This ensures that the wait time between retries increases exponentially (0s, 2s, 4s, etc.)
             status_forcelist=[429, 500, 502, 503, 504],
             allowed_methods=["GET"],
         )

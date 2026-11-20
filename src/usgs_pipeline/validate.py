@@ -1,4 +1,4 @@
-from src.usgs_pipeline.exeption import ExtractionError
+from usgs_pipeline.exceptions import ExtractionError
 
 
 def validate_response(data: dict) -> None:

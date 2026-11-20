@@ -4,6 +4,7 @@ from src.usgs_pipeline.extract import USGSExtractor
 from src.usgs_pipeline.load import S3Loader
 from src.usgs_pipeline.watermark import WatermarkManager
 from src.usgs_pipeline.logger import get_logger
+from src.usgs_pipeline.exceptions import PipelineError
 
 logger = get_logger(__name__)
 
@@ -50,7 +51,7 @@ class USGSPipeline:
 
         except Exception:
             logger.exception("USGS pipeline failed")
-            raise
+            raise PipelineError("USGS pipeline failed") from None
 
         finally:
             self.extractor.close()
