@@ -124,19 +124,19 @@ class USGSExtractor:
         self.session.close()
 
 
-if __name__ == "__main__":
-    extractor = USGSExtractor()
+# if __name__ == "__main__":
+#     extractor = USGSExtractor()
 
-    try:
-        events = extractor.extract_all_earthquakes(
-            start_time="2024-01-01",
-            end_time="2024-02-01",
-            limit=1000,
-            updated_after="2024-01-15T00:00:00",
-        )
+#     try:
+#         events = extractor.extract_all_earthquakes(
+#             start_time="2024-01-01",
+#             end_time="2024-02-01",
+#             limit=1000,
+#             updated_after="2024-01-15T00:00:00",
+#         )
 
-        print("Total records:", len(events))
-        print("Unique IDs:", len({event["id"] for event in events}))
+#         print("Total records:", len(events))
+#         print("Unique IDs:", len({event["id"] for event in events}))
 
-    finally:
-        extractor.close()
+#     finally:
+#         extractor.close()
