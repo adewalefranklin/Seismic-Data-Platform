@@ -1,3 +1,9 @@
+
+{{ config( materialized='incremental',
+    unique_key=['earthquake_id'],
+    incremental_strategy='merge'
+) }}
+
 SELECT earthquake_id,
        magnitude,
        CASE
@@ -16,4 +22,9 @@ END AS location_key,
        latitude,
        depth_km
 FROM {{ ref('int_usgs_latest_events')}}
+
+-- WHERE updated_at > (
+--     SELECT MAX(updated_at)
+--     FROM {{ this }}
+-- )
 
