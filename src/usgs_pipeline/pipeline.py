@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 
 from src.usgs_pipeline.extract import USGSExtractor
@@ -42,10 +41,7 @@ class USGSPipeline:
                 return None
 
             # 4. Calculate the latest source-update timestamp
-            latest_updated = max(
-                event["properties"]["updated"]
-                for event in events
-            )
+            latest_updated = max(event["properties"]["updated"] for event in events)
 
             new_watermark = datetime.fromtimestamp(
                 latest_updated / 1000,
@@ -72,15 +68,10 @@ class USGSPipeline:
             s3_key = self.loader.load_to_s3(payload)
 
             # 7. Save the checkpoint only after successful upload
-            if (
-                previous_watermark is None
-                or new_watermark > previous_watermark
-            ):
+            if previous_watermark is None or new_watermark > previous_watermark:
                 self.watermark.save(new_watermark)
 
-            logger.info(
-                f"Pipeline completed: {len(events)} records"
-            )
+            logger.info(f"Pipeline completed: {len(events)} records")
 
             return s3_key
 
