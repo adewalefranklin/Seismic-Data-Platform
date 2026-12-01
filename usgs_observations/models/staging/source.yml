@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: usgs_earthquake_observation
+    database: USGS_DB
+    schema: RAW
+
+    tables:
+      - name: EARTHQUAKES_RAW
