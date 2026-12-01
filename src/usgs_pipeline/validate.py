@@ -1,16 +1,17 @@
-from usgs_pipeline.exceptions import ExtractionError
+from src.usgs_pipeline.exceptions import ExtractionError
+from src.usgs_pipeline.exceptions import ValidationError
 
 
 def validate_response(data: dict) -> None:
     """Validate the structure and essential fields of a USGS response."""
 
     if not isinstance(data, dict):
-        raise ExtractionError("Invalid response format")
+        raise ValidationError("Invalid response format")
 
     features = data.get("features")
 
     if not isinstance(features, list):
-        raise ExtractionError("Missing or invalid features list")
+        raise ValidationError("Missing or invalid features list")
 
     for event in features:
         if not isinstance(event, dict):
