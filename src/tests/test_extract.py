@@ -17,10 +17,7 @@ def test_mock_response():
 
 
 def test_extract_earthquakes_success(monkeypatch):
-    monkeypatch.setenv(
-        "USGS_URL",
-        "https://earthquake.usgs.gov/fdsnws/event/1/query"
-       )
+    monkeypatch.setenv("USGS_URL", "https://earthquake.usgs.gov/fdsnws/event/1/query")
 
     extractor = USGSExtractor()
     extractor.session.get = MagicMock(return_value=mock_response)
@@ -55,10 +52,7 @@ def test_extract_earthquakes_success(monkeypatch):
 
 
 def test_extract_earthquakes_failure(monkeypatch):
-    monkeypatch.setenv(
-        "USGS_URL",
-        "https://earthquake.usgs.gov/fdsnws/event/1/query"
-    )
+    monkeypatch.setenv("USGS_URL", "https://earthquake.usgs.gov/fdsnws/event/1/query")
     extractor = USGSExtractor()
     extractor.session.get = MagicMock(side_effect=HTTPError("503 Service Unavailable"))
 
