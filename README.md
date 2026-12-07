@@ -311,10 +311,10 @@ Configure the required environment variables:
 
     USGS_URL=https://earthquake.usgs.gov/fdsnws/event/1/query
     AWS_REGION=<aws-region>
-    S3_BUCKET=<your-s3-bucket>
+    S3_BUCKET=<s3-bucket>
     S3_PREFIX=usgs/raw/
 
-AWS authentication must be configured separately through an appropriate credential provider or IAM role.
+Configure the environment variables for the target AWS environment. The S3 bucket must exist, and the execution role must have the required permissions.
 
 Run the entry point:
 
