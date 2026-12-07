@@ -15,7 +15,7 @@ from src.usgs_pipeline.validate import validate_response
 
 class USGSExtractor:
     def __init__(self):
-        self.config = Config() 
+        self.config = Config()
         self.logger = get_logger(__name__)
         self.usgs_url = self.config.usgs_url
 
