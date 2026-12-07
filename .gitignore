@@ -10,3 +10,16 @@ venv/
 .env
 .env.*
 
+# Logs and local test artifacts
+logs/
+.pytest_cache/
+
+# Logs and temporary files
+logs/
+*.log
+.pytest_cache/
+
+# dbt generated files
+**/target/
+**/dbt_packages/
+**/logs/
