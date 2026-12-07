@@ -1,288 +1,365 @@
 
-# Seismic Data Platform
+# USGS Seismic Data Platform
+
+### End-to-End Data Engineering & Analytics Engineering Project
+
+## Project Overview
+
+The USGS Seismic Data Platform is an end-to-end data engineering project designed to extract, preserve, process, and analyze earthquake observations from the United States Geological Survey (USGS).
+
+The platform demonstrates API ingestion, incremental data extraction, AWS cloud storage, automated Snowflake ingestion, dimensional modelling with dbt, and software engineering practices including automated testing and continuous integration.
+
+**Primary objective:** Build a reliable data pipeline that preserves USGS earthquake source updates while delivering structured analytical datasets for seismic trend and geographical analysis.
+
+## Business Problem
+
+Earthquake observations can change after their initial publication as USGS revises measurements and event details.
+
+A useful data platform must therefore support more than simply collecting new records.
+
+The solution is designed to:
+
+- Ingest earthquake observations from the USGS API.
+- Identify records using their unique earthquake IDs and source update timestamps.
+- Preserve source updates for traceability.
+- Support incremental extraction using a persistent watermark.
+- Process observations into analytical fact and dimension models.
+- Enable analysis of earthquake magnitude, occurrence time, geographical distribution, and source revisions.
+
+## Architecture
+
+    USGS Earthquake API
+             |
+             v
+    Python Extraction Pipeline
+      Pagination + Retries
+             |
+             v
+       Data Validation
+             |
+             v
+      AWS S3 Raw Storage
+          (JSON)
+             |
+             +---- S3 Watermark Checkpoint
+             |
+             v
+    Snowflake Storage Integration
+             |
+             v
+       External Stage
+             |
+             v
+    Snowpipe (Auto-Ingest)
+             |
+             v
+    USGS_DB.RAW.EARTHQUAKES_RAW
+             |
+             v
+       dbt Transformations
+             |
+             +-- STAGING
+             |
+             +-- INTERMEDIATE
+             |
+             +-- MARTS
+                  |
+                  +-- fct_earthquakes
+                  +-- dim_date
+                  +-- dim_location
+                          |
+                          v
+                   Analytical Queries
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Extraction, validation, and pipeline orchestration |
+| Requests | HTTP communication, sessions, and retry handling |
+| AWS S3 | Raw observations and persistent watermark storage |
+| Boto3 | AWS S3 interaction |
+| Snowflake | Cloud data warehouse and analytical processing |
+| Snowpipe | Automated ingestion from S3 |
+| SQL | Data transformation, querying, and analysis |
+| dbt | Transformation, modelling, and data quality |
+| Pytest | Automated unit testing |
+| unittest.mock | Simulation of API and AWS interactions |
+| Git & GitHub | Version control and collaboration |
+| GitHub Actions | Automated Python testing and formatting checks |
+| Black | Python code formatting |
+
+## Project Structure
+
+    usgs_earthquakes_project/
+    |
+    |-- .github/
+    |   `-- workflows/
+    |       `-- ci.yml
+    |
+    |-- src/
+    |   |-- usgs_pipeline/
+    |   |   |-- config.py
+    |   |   |-- extract.py
+    |   |   |-- validate.py
+    |   |   |-- watermark.py
+    |   |   |-- load.py
+    |   |   |-- pipeline.py
+    |   |   |-- exceptions.py
+    |   |   `-- logger.py
+    |   |
+    |   `-- tests/
+    |       |-- conftest.py
+    |       |-- test_extract.py
+    |       |-- test_validate.py
+    |       |-- test_watermark.py
+    |       |-- test_load.py
+    |       `-- test_pipeline.py
+    |
+    |-- snowflake_governance/
+    |   |-- 01_rbac.sql
+    |   |-- 02_database_schemas.sql
+    |   |-- 03_storage_integration.sql
+    |   |-- 04_file_format.sql
+    |   |-- 05_external_stage.sql
+    |   |-- 06_raw_tables.sql
+    |   |-- 07_snowpipe.sql
+    |   |-- 08_object_grants.sql
+    |   `-- README.md
+    |
+    |-- usgs_observations/
+    |   |-- dbt_project.yml
+    |   `-- models/
+    |
+    |-- main.py
+    |-- requirements.txt
+    |-- .gitignore
+    `-- README.md
 
-## 1. Business Case & Requirements
+## Pipeline Implementation
 
-### 1.1 Client Scenario
+### 1. API Extraction
 
-**Client:** A hypothetical international infrastructure and risk intelligence company.
+The platform retrieves earthquake observations from the USGS Earthquake API.
 
-The company monitors earthquake activity to assess seismic exposure across its operating regions.
+**API endpoint:**
 
-### 1.2 Business Problem
+https://earthquake.usgs.gov/fdsnws/event/1/query
 
-The company currently relies on publicly available earthquake reports from the United States Geological Survey (USGS).
+The Python extractor implements:
 
-However, earthquake records are continuously updated as new scientific observations become available.
+- Reusable HTTP sessions
+- Retry handling with exponential backoff
+- Request timeouts
+- Pagination using `limit` and `offset`
+- Minimum magnitude filtering
+- Incremental requests using `updatedafter`
 
-This creates several challenges:
+The extraction layer requests earthquake observations with a minimum magnitude of 4.
 
-- Difficulty tracking earthquake activity over time.
-- Limited visibility into historical revisions of earthquake records.
-- Difficulty identifying geographical patterns and severity trends.
-- Lack of a centralised, reliable analytical data platform.
-- Risk of inconsistent reporting due to updated or duplicated observations.
+### 2. Data Validation
 
-The client requires an automated data platform that collects earthquake observations, preserves historical revisions and provides reliable analytical datasets for reporting and decision-making.
+The pipeline validates essential fields before processing the API response.
 
----
+Validation includes:
 
-## 2. Business Questions
+- Response structure and `features` list
+- Valid earthquake records and nonempty source IDs
+- Required event properties
+- Positive integer source update timestamps
 
-The platform should answer the following questions.
+Invalid responses raise custom exceptions rather than being silently accepted.
 
-### 2.1 Earthquake Activity
+### 3. Incremental Extraction
 
-- How many earthquakes occur daily, monthly and annually?
-- Which periods experience the highest recorded earthquake activity?
-- How does earthquake frequency change over time?
+The platform uses an S3-based watermark to track the latest successfully processed source update timestamp.
 
-### 2.2 Geographical Exposure
+For subsequent executions, the pipeline uses the previous watermark with a 30-minute overlap to reduce the risk of missing observations near extraction boundaries.
 
-- Which countries or geographical regions experience the highest earthquake activity?
-- How are earthquakes distributed across geographical locations?
-- Which monitored regions experience the most significant seismic events?
+A new checkpoint is saved only after the raw batch has been successfully uploaded to S3.
 
-### 2.3 Severity Analysis
+The pipeline also prevents the stored watermark from moving backwards.
 
-- How does earthquake magnitude vary across regions and time periods?
-- What proportion of recorded earthquakes fall within different magnitude ranges?
-- How does recorded earthquake depth relate to earthquake magnitude?
+This is an at-least-once-oriented extraction design. Repeated source updates or retries can produce overlapping batches, so duplicate handling is performed downstream.
 
-### 2.4 Historical Revisions
+### 4. Raw Data Storage
 
-- How frequently does USGS revise previously reported earthquake events?
-- Which earthquake attributes are revised most frequently?
-- How significantly do magnitude, depth and other attributes change between observations?
-- What was the reported state of an earthquake at a particular point in time?
+Extracted observations are stored as JSON objects in Amazon S3.
 
-### 2.5 Trend Analysis
+The raw layer preserves source payloads before analytical transformation.
 
-- Are recorded earthquake frequencies increasing or decreasing within specific regions?
-- How do magnitude distributions change across historical periods?
-- What geographical and temporal patterns can be identified?
+S3 object keys include timestamps to distinguish extraction batches.
 
-### 2.6 Operational Monitoring
+The watermark checkpoint is stored separately from raw earthquake batches.
 
-- When was the platform last successfully updated?
-- How many new and updated observations were ingested?
-- Are there missing, duplicate or invalid records?
-- Have any ingestion processes failed?
+### 5. Snowflake Ingestion
 
----
+Snowflake connects to S3 through a storage integration backed by an AWS IAM role.
 
-## 3. Functional Requirements
+An external stage and Snowpipe support automated ingestion into:
 
-### FR-01: Automated Data Ingestion
+`USGS_DB.RAW.EARTHQUAKES_RAW`
 
-The platform must extract earthquake observations from the USGS Earthquake API through an automated Python ingestion pipeline.
+Source JSON is stored in a `VARIANT` column alongside ingestion metadata.
 
-### FR-02: Incremental Processing
+The Snowflake infrastructure includes:
 
-The platform must support incremental ingestion of newly reported and updated earthquake events without repeatedly retrieving the complete historical dataset.
+- Virtual warehouse and database configuration
+- RAW, STAGING, INTERMEDIATE, and MARTS schemas
+- Ingestion and transformation roles
+- AWS storage integration
+- JSON file format and external stage
+- Raw ingestion table
+- Automated Snowpipe
+- Object-level access grants
 
-### FR-03: Historical Preservation
+Infrastructure configuration and RBAC scripts are maintained in the [Snowflake Governance Directory](snowflake_governance/).
 
-The platform must preserve distinct source revisions of earthquake events.
+For detailed documentation, see the [Snowflake README](snowflake_governance/README.md).
 
-Previously observed versions must remain available for historical analysis and auditing.
+### 6. dbt Transformation
 
-### FR-04: Data Validation
+dbt organizes the earthquake observations into three analytical layers.
 
-The ingestion pipeline must validate incoming observations according to defined data quality rules.
+#### Staging
 
-Validation should address:
+`stg_usgs_observations`
 
-- Missing required identifiers.
-- Invalid or missing timestamps.
-- Invalid data structures.
-- Duplicate observations.
-- Required attributes and applicable data constraints.
+Extracts and standardizes earthquake attributes from raw JSON using Snowflake's `LATERAL FLATTEN`.
 
-### FR-05: Raw Data Persistence
+#### Intermediate
 
-Extracted observations must be stored durably in AWS S3.
+`int_usgs_event_versions`
 
-The raw layer should preserve source information and support reproducible downstream processing.
+Retains distinct earthquake source versions using earthquake ID and source update timestamp.
 
-### FR-06: Reliable Recovery
+`int_usgs_latest_events`
 
-The pipeline must support safe recovery from extraction, validation and loading failures.
+Selects the latest known version of each earthquake.
 
-Incremental processing must not silently skip source observations after a failed execution.
+#### Analytical Marts
 
-### FR-07: Analytical Data Modelling
+`fct_earthquakes`
 
-The platform must transform source observations into analytical datasets using Snowflake and dbt.
+An incremental fact model using Snowflake `MERGE` with earthquake ID as its unique key.
 
-The proposed modelling approach includes:
+`dim_date`
 
-- Staging models for standardisation and source alignment.
-- Intermediate models for deduplication, revision tracking and business transformations.
-- Fact tables representing earthquake activity and, where needed, historical revisions.
-- Dimension tables supporting geographical, temporal and other relevant analyses.
+A calendar dimension supporting time-based analysis.
 
-The final grain and structure of each model will be determined during dimensional modelling.
+`dim_location`
 
-### FR-08: Analytical Reporting
+A geographical dimension using latitude and longitude grid cells.
 
-The platform must provide trustworthy datasets for dashboards and analysis covering earthquake frequency, severity, geographical exposure, trends and historical revisions.
+## Data Modelling
 
----
+The analytical layer uses a dimensional model consisting of a central earthquake fact table and supporting date and location dimensions.
 
-## 4. Non-Functional Requirements
+This supports analysis of:
 
-### NFR-01: Idempotency
+- Earthquake frequency over time
+- Magnitude trends
+- Regional earthquake distribution
+- Geographical concentration
+- Latest earthquake observations
 
-Reprocessing the same source observation must not produce unintended duplicate records or inconsistent analytical results.
+Historical revision analysis can use the preserved source versions to compare changes in earthquake properties over time.
 
-### NFR-02: Traceability
+## Testing and Reliability
 
-The platform must support tracing analytical records back to their source observations and ingestion runs.
+The Python pipeline includes **31 automated pytest tests** covering:
 
-### NFR-03: Maintainability
+- API response validation
+- Successful and failed HTTP extraction
+- Pagination and offset boundaries
+- Incremental request parameters
+- Mocked S3 uploads and AWS errors
+- Watermark retrieval, saving, and overlap calculation
+- Pipeline execution and failure handling
 
-The ingestion pipeline should have clearly separated responsibilities for:
+External systems are mocked during unit testing so tests can run without connecting to live USGS or AWS services.
 
-- Configuration and entry-point execution.
-- Pipeline orchestration.
-- API extraction.
-- Data validation.
-- S3 persistence.
-- Incremental state and watermark management.
-- Logging and error handling.
+### Run Tests
 
-### NFR-04: Reliability
+    python -m pytest -q
 
-Failures must be detectable through appropriate logging and execution monitoring.
+### Check Formatting
 
-### NFR-05: Scalability
+    black --check .
 
-The platform should support increasing data volumes without requiring a complete redesign of its ingestion and modelling architecture.
+### GitHub Actions
 
-### NFR-06: Data Freshness
+The repository includes a GitHub Actions workflow for Python CI.
 
-The platform should provide visibility into source-update latency, ingestion completion and the freshness of analytical datasets.
+The workflow performs:
 
-Specific freshness targets will be agreed upon during technical design.
+- Python dependency installation
+- Black formatting checks
+- Automated pytest execution
 
----
+Feature development is performed through Git branches and pull requests before changes are merged into `main`.
 
-## 5. Proposed High-Level Architecture
+The current CI workflow does not automatically validate Snowflake SQL or deploy cloud infrastructure.
 
-```text
-               USGS Earthquake API
-                        |
-                        v
-               Python Ingestion
-                        |
-             +----------+----------+
-             |          |          |
-             v          v          v
-          Extract    Validate    Watermark
-             |          |       Management
-             +----------+
-                        |
-                        v
-                    AWS S3
-                 (Raw Layer)
-                        |
-                        v
-                   Snowflake
-                        |
-                        v
-                       dbt
-                        |
-             +----------+----------+
-             |          |          |
-             v          v          v
-           Staging  Intermediate  Marts
-                                   |
-                            +------+------+
-                            |             |
-                            v             v
-                       Fact Tables   Dimensions
-                            |             |
-                            +------+------+
-                                   |
-                                   v
-                          Analytics & Reporting
-```
+## Running the Python Pipeline
 
-**Technology Stack**
+Create and activate a Python virtual environment, then install dependencies:
 
-| Component | Technology | Responsibility |
-|---|---|---|
-| Source | USGS Earthquake API | Earthquake observations and updates |
-| Ingestion | Python | Extraction, validation, loading and execution control |
-| Raw Storage | AWS S3 | Durable preservation of source observations |
-| Data Warehouse | Snowflake | Storage and analytical processing |
-| Transformation | dbt | Data cleaning, historisation and dimensional modelling |
-| Reporting | To be determined | Analytical dashboards and visualisation |
+    python -m pip install -r requirements.txt
 
----
+Configure the required environment variables:
 
-## 6. Initial Acceptance Criteria
+    USGS_URL=https://earthquake.usgs.gov/fdsnws/event/1/query
+    AWS_REGION=<aws-region>
+    S3_BUCKET=<your-s3-bucket>
+    S3_PREFIX=usgs/raw/
 
-The platform will be considered functionally successful when the following requirements can be demonstrated:
+AWS authentication must be configured separately through an appropriate credential provider or IAM role.
 
-- [ ] New earthquake events are ingested successfully.
-- [ ] Updated earthquake observations are identified and preserved.
-- [ ] Previous source revisions remain accessible.
-- [ ] Reprocessing existing observations does not introduce unintended duplicates.
-- [ ] Invalid observations are handled according to defined validation rules.
-- [ ] Failed ingestion runs can recover without silently losing data.
-- [ ] Incremental state is advanced only after the required processing has succeeded.
-- [ ] Analytical models distinguish current earthquake records from historical revisions.
-- [ ] Earthquake activity can be analysed across time, magnitude and geographical dimensions.
-- [ ] Pipeline execution and data freshness can be monitored.
+Run the entry point:
 
----
+    python main.py
 
-## 7. Key Architectural Principles
+The environment must have access to the configured S3 resources.
 
-### 7.1 Preserve Source History
+Do not commit `.env` files containing credentials or other sensitive values.
 
-The raw ingestion layer should retain distinct source updates rather than overwrite previously observed versions.
+## Engineering Decisions
 
-### 7.2 Separate Ingestion from Business Modelling
+**Raw-data preservation:** Source data is retained in S3 and Snowflake before analytical transformations.
 
-The ingestion layer is responsible for collecting, validating and preserving source data.
+**Source-version tracking:** Earthquake source versions are distinguished using event IDs and USGS update timestamps.
 
-Downstream transformation models determine which changes are analytically meaningful.
+**Incremental watermark:** A persistent S3 checkpoint supports incremental extraction.
 
-### 7.3 Distinguish Event Time, Update Time and Ingestion Time
+**Retry strategy:** Transient HTTP failures can be retried with exponential backoff.
 
-The platform should distinguish:
+**Failure handling:** Custom exceptions, logging, and tests make failures visible.
 
-- **Event Time:** When the earthquake occurred.
-- **Source Update Time:** When USGS last updated the earthquake record.
-- **Ingestion Time:** When the pipeline received the observation.
+**Separation of responsibilities:** Extraction, validation, storage, state management, and modelling are implemented as distinct components.
 
-These timestamps support different analytical and operational purposes.
+**Role-based security:** Snowflake ingestion and transformation responsibilities are separated using RBAC.
 
-### 7.4 Design for Recovery and Idempotency
+**Automated ingestion:** Snowpipe loads new raw-data files from the configured S3 location.
 
-The system must tolerate retries, repeated observations and partial failures without creating inconsistent downstream results.
+**Version control:** Infrastructure scripts, Python source code, tests, and transformation models are maintained in Git.
 
-### 7.5 Model According to Business Questions
+## Known Limitations and Future Improvements
 
-Fact-table grain, dimension design and historisation strategies should be justified by analytical requirements rather than selected solely because a modelling technique is available.
+The implementation demonstrates core data engineering practices but is not presented as a fully production-hardened platform.
 
----
+Further considerations include:
 
-## 8. Project Objective
+- Reviewing the interaction between occurrence-date filters and `updatedafter`, particularly for older earthquakes revised recently.
+- Strengthening recovery behaviour when raw upload succeeds but checkpoint persistence fails.
+- Improving integration testing for AWS and Snowflake.
+- Ensuring Snowflake deployment scripts run in the correct dependency and privilege order.
+- Optimizing incremental transformations as data volume grows.
+- Adding production monitoring and alerting.
+- Performing deeper analysis of historical earthquake source revisions.
 
-Design and implement an automated, incremental seismic data platform using USGS earthquake observations, AWS S3, Snowflake and dbt.
+## Project Outcome
 
-The platform must preserve source revision history, maintain data quality and support reliable geographical, temporal, severity and historical-change analysis for infrastructure risk intelligence.
+The project demonstrates the implementation of a data platform spanning external API ingestion, AWS S3 storage, Snowflake ingestion, dbt transformations, and automated software testing.
 
----
-
-## 9. Project Status
-
-**Current phase:** Requirements definition and source-system investigation.
-
-**Next milestone:** Investigate the USGS Earthquake API, including its response structure, identifiers, timestamps, update behaviour, pagination and supported extraction filters.
-
-Implementation decisions will be documented as the project progresses.
+It provides a practical foundation for data engineering tasks involving incremental ingestion, cloud data warehousing, data quality, historical tracking, dimensional modelling, and analytical processing.
