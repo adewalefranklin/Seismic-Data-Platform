@@ -1,7 +1,8 @@
+-- Create the RAW table and grant read access
 
--- This script creates the raw tables for the USGS data pipeline.
+USE ROLE ACCOUNTADMIN;
 
-CREATE TABLE USGS_DB.RAW.EARTHQUAKES_RAW (
+CREATE TABLE IF NOT EXISTS USGS_DB.RAW.EARTHQUAKES_RAW (
     RAW_JSON VARIANT,
     FILE_NAME VARCHAR,
     LOAD_TIME TIMESTAMP_LTZ
