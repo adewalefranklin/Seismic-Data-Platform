@@ -8,7 +8,6 @@ from src.usgs_pipeline.config import Config
 from src.usgs_pipeline.logger import get_logger
 from src.usgs_pipeline.exceptions import LoadingError
 
-
 class S3Loader:
     def __init__(self):
         self.config = Config()
@@ -21,7 +20,7 @@ class S3Loader:
             region_name=self.config.aws_region,
         )
 
-    def load_to_s3(self, data: dict) -> str:
+    def load_to_s3(self, data: list) -> str:
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
 
         key = f"{self.config.s3_prefix.strip('/')}/" f"earthquakes_{timestamp}.json"
