@@ -37,7 +37,7 @@ def test_extract_earthquakes_success(test_config):
     result = extractor.extract_earthquakes(
         start_time="2023-01-01T00:00:00",
         end_time="2023-01-02T00:00:00",
-        limit=10,    
+        limit=10,
         offset=1,
     )
 

@@ -8,6 +8,7 @@ from src.usgs_pipeline.config import Config
 from src.usgs_pipeline.logger import get_logger
 from src.usgs_pipeline.exceptions import LoadingError
 
+
 class S3Loader:
     def __init__(self):
         self.config = Config()
