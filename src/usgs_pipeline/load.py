@@ -21,7 +21,7 @@ class S3Loader:
             region_name=self.config.aws_region,
         )
 
-    def load_to_s3(self, data: dict) -> str:
+    def load_to_s3(self, data: list) -> str:
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
 
         key = f"{self.config.s3_prefix.strip('/')}/" f"earthquakes_{timestamp}.json"
